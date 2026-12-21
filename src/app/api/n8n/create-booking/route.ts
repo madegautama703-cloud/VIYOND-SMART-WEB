@@ -13,8 +13,7 @@ export async function POST(req: NextRequest) {
 
   try {
     payload = await req.json();
-  } catch (err) {
-    console.error('[API /api/n8n/create-booking] Failed to parse request JSON:', err);
+  } catch {
     return NextResponse.json(
       { success: false, message: 'Invalid JSON request payload' },
       { status: 400 }
@@ -113,11 +112,6 @@ export async function POST(req: NextRequest) {
   const isOnline = rawPm.includes('ONLINE') || rawPm.includes('INSTANT') || rawPm.includes('QRIS');
   const isTransfer = rawPm.includes('TRANSFER') || rawPm.includes('MANUAL');
 
-  // Log incoming booking request in console
-  console.log('[API /api/n8n/create-booking] === INCOMING BOOKING REQUEST ===');
-  console.log('[API /api/n8n/create-booking] Target n8n Webhook:', PRODUCTION_CREATE_BOOKING_WEBHOOK_URL);
-  console.log('[API /api/n8n/create-booking] Payload:', JSON.stringify(payload, null, 2));
-
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 7000);
@@ -150,10 +144,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    console.log('[API /api/n8n/create-booking] === N8N WEBHOOK RESPONSE ===');
     console.log('[API /api/n8n/create-booking] Latency:', `${elapsedMs}ms`);
     console.log('[API /api/n8n/create-booking] Status:', n8nResponse.status);
-    console.log('[API /api/n8n/create-booking] Data:', JSON.stringify(responseData, null, 2));
 
     if (n8nResponse.ok) {
       // If n8n successfully handled the booking, also lock the plate in masterDb for consistency
@@ -175,11 +167,8 @@ export async function POST(req: NextRequest) {
 
     // If n8n responded with non-200, trigger local fallback
     console.warn('[API /api/n8n/create-booking] n8n returned non-ok status, falling back to masterDb.');
-  } catch (error) {
-    console.warn(
-      '[API /api/n8n/create-booking] Unable to reach external n8n server directly. Executing masterDb fallback:',
-      error instanceof Error ? error.message : error
-    );
+  } catch {
+    console.warn('[create-booking] Webhook unavailable. Using local fallback.');
   }
 
   // Graceful Local Fallback: Execute Switch Node logic in Master Database Store
